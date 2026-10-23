@@ -1,0 +1,13 @@
+quarkus:
+  rest-client:
+    auth-service:
+      url: ${AUTH_SERVICE_URL:http://localhost:8081/api/v1}
+      disable-default-mapper: true
+  redis:
+    hosts: ${REDIS_URL:redis://redis:6379}
+    password: ${REDIS_PASSWORD:secret}
+  smallrye-openapi:
+    info-title: DV01 API Gateway
+    info-version: ${quarkus.application.version}
+  swagger-ui:
+    always-include: true

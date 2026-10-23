@@ -1,0 +1,43 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  DOCKERHUB_USER: kekishev
+  DOCKERHUB_REPOSITORY: dv01-api-gateway
+
+test-job:
+  stage: test
+  image: maven:3.9-eclipse-temurin-25
+  script:
+    - mvn test
+  only:
+    - merge_requests
+    - main
+
+build-job:
+  stage: build
+  image: docker:27
+  before_script:
+    - docker login docker.io -u "$DOCKERHUB_LOGIN" -p "$DOCKERHUB_PASSWORD"
+  script:
+    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY .
+    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest
+
+deploy-job:
+  stage: deploy
+  image: docker:27
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - printf 'Host *\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n' > ~/.ssh/config
+  script:
+    - ssh -i ~/.ssh/id_ed25519 root@$SSH_REMOTE_HOST "
+      cd /root/project/dv01 &&
+      docker stop dv01-api-gateway-1 || true &&
+      docker rm dv01-api-gateway || true &&
+      docker compose up -d
+      "
