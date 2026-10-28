@@ -1,7 +1,14 @@
 quarkus:
+  application:
+    name: api-gateway
+  rest:
+    path: /api/v1
   rest-client:
     auth-service:
       url: ${AUTH_SERVICE_URL:http://localhost:8081/api/v1}
+      disable-default-mapper: true
+    risk-service:
+      url: ${RISK_SERVICE_URL:http://localhost:8082/api/v1}
       disable-default-mapper: true
   redis:
     hosts: ${REDIS_URL:redis://redis:6379}
