@@ -37,6 +37,13 @@ public interface RiskServiceClient {
     @Path("/hypothetical-trade")
     Response getAllHypotheticalTradesByScenarioId(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID scenarioId);
 
+    @GET
+    @Path("/hypothetical-trade/result")
+    Response getAllHypotheticalTradeResultsByScenarioId(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestQuery UUID scenarioId
+    );
+
     @POST
     @Path("/hypothetical-trade")
     Response createHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID scenarioId, String body);

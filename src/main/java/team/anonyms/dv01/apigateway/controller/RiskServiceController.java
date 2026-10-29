@@ -67,6 +67,19 @@ public class RiskServiceController {
     }
 
     @Consumes(MediaType.APPLICATION_JSON)
+    @GET
+    @Path("/hypothetical-trade/result")
+    public Response getAllHypotheticalTradeResultsByScenarioId(
+            @CookieParam("session") String sessionId,
+            @RestQuery UUID scenarioId
+    ) {
+        return riskServiceClient.getAllHypotheticalTradeResultsByScenarioId(
+                redisService.findUserIdBySessionId(sessionId),
+                scenarioId
+        );
+    }
+
+    @Consumes(MediaType.APPLICATION_JSON)
     @POST
     @Path("/hypothetical-trade")
     public Response createHypotheticalTrade(
