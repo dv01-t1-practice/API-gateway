@@ -5,7 +5,7 @@ stages:
 
 variables:
   DOCKERHUB_USER: kekishev
-  DOCKERHUB_REPOSITORY: dv01-api-gateway
+  DOCKERHUB_REPOSITORY: stock-calculator-api-gateway
 
 test-job:
   stage: test

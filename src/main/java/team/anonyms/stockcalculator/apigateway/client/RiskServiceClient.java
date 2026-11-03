@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.client;
+package team.anonyms.stockcalculator.apigateway.client;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;

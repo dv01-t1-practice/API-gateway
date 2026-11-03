@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.controller;
+package team.anonyms.stockcalculator.apigateway.controller;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;

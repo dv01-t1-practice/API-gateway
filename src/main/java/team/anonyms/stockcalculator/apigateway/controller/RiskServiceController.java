@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.controller;
+package team.anonyms.stockcalculator.apigateway.controller;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -8,8 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
-import team.anonyms.dv01.apigateway.client.RiskServiceClient;
-import team.anonyms.dv01.apigateway.service.RedisService;
+import team.anonyms.stockcalculator.apigateway.client.RiskServiceClient;
+import team.anonyms.stockcalculator.apigateway.service.RedisService;
 
 import java.util.UUID;
 

@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.controller;
+package team.anonyms.stockcalculator.apigateway.controller;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -6,8 +6,8 @@ import jakarta.ws.rs.core.Response;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
-import team.anonyms.dv01.apigateway.client.AuthServiceClient;
-import team.anonyms.dv01.apigateway.service.RedisService;
+import team.anonyms.stockcalculator.apigateway.client.AuthServiceClient;
+import team.anonyms.stockcalculator.apigateway.service.RedisService;
 
 @Slf4j
 @RequiredArgsConstructor
