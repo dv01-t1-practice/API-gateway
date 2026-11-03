@@ -32,8 +32,8 @@ build-job:
   stage: build
   extends: .docker_template
   script:
-    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest .
-    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest
+    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest .
+    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest
   only:
     - main
 
