@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.exception;
+package team.anonyms.stockcalculator.apigateway.exception;
 
 public class IllegalSessionIdException extends RuntimeException {
     public IllegalSessionIdException(String message) {

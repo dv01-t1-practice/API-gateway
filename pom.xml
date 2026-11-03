@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>team.anonyms</groupId>
-    <artifactId>dv01-api-gateway</artifactId>
+    <artifactId>stock-calculator-api-gateway</artifactId>
     <version>0.0.1</version>
     <packaging>quarkus</packaging>
 

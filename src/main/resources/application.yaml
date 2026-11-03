@@ -1,7 +1,21 @@
 quarkus:
+  application:
+    name: api-gateway
+  http:
+    cors:
+      enabled: true
+      origins: ${CORS_ORIGINS:/https?://(localhost|127[.]0[.]0[.]1)(:[0-9]+)?/}
+      methods: GET,POST,PUT,DELETE,OPTIONS
+      access-control-allow-credentials: true
+      access-control-max-age: 24H
+  rest:
+    path: /api/v1
   rest-client:
     auth-service:
       url: ${AUTH_SERVICE_URL:http://localhost:8081/api/v1}
+      disable-default-mapper: true
+    risk-service:
+      url: ${RISK_SERVICE_URL:http://localhost:8082/api/v1}
       disable-default-mapper: true
   redis:
     hosts: ${REDIS_URL:redis://redis:6379}

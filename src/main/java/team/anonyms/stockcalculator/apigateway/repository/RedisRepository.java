@@ -1,10 +1,10 @@
-package team.anonyms.dv01.apigateway.repository;
+package team.anonyms.stockcalculator.apigateway.repository;
 
 import io.quarkus.redis.datasource.RedisDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
-import team.anonyms.dv01.apigateway.exception.IllegalSessionIdException;
-import team.anonyms.dv01.apigateway.exception.NotValidSessionException;
+import team.anonyms.stockcalculator.apigateway.exception.IllegalSessionIdException;
+import team.anonyms.stockcalculator.apigateway.exception.NotValidSessionException;
 
 import java.util.UUID;
 

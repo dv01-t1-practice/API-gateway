@@ -5,7 +5,7 @@ stages:
 
 variables:
   DOCKERHUB_USER: kekishev
-  DOCKERHUB_REPOSITORY: dv01-api-gateway
+  DOCKERHUB_REPOSITORY: stock-calculator-api-gateway
 
 test-job:
   stage: test
@@ -16,14 +16,26 @@ test-job:
     - merge_requests
     - main
 
-build-job:
-  stage: build
-  image: docker:27
+.docker_template:
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   before_script:
+    - docker -v
+    - docker info
     - docker login docker.io -u "$DOCKERHUB_LOGIN" -p "$DOCKERHUB_PASSWORD"
+
+build-job:
+  image: docker:27
+  stage: build
+  extends: .docker_template
   script:
-    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY .
-    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest
+    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest .
+    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest
+  only:
+    - main
 
 deploy-job:
   stage: deploy

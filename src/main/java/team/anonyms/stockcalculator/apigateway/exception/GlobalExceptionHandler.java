@@ -1,4 +1,4 @@
-package team.anonyms.dv01.apigateway.exception;
+package team.anonyms.stockcalculator.apigateway.exception;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jboss.resteasy.reactive.RestResponse;
