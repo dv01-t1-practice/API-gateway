@@ -67,19 +67,6 @@ public class RiskServiceController {
     }
 
     @Consumes(MediaType.APPLICATION_JSON)
-    @GET
-    @Path("/hypothetical-trade/result")
-    public Response getAllHypotheticalTradeResultsByScenarioId(
-            @CookieParam("session") String sessionId,
-            @RestQuery UUID scenarioId
-    ) {
-        return riskServiceClient.getAllHypotheticalTradeResultsByScenarioId(
-                redisService.findUserIdBySessionId(sessionId),
-                scenarioId
-        );
-    }
-
-    @Consumes(MediaType.APPLICATION_JSON)
     @POST
     @Path("/hypothetical-trade")
     public Response createHypotheticalTrade(
@@ -115,12 +102,63 @@ public class RiskServiceController {
     }
 
     @Consumes(MediaType.APPLICATION_JSON)
-    @POST
-    @Path("/calculator/{hypotheticalTradeId}")
-    public Response calculateRiskMetric(@CookieParam("session") String sessionId, @RestPath UUID hypotheticalTradeId) {
-        return riskServiceClient.calculateRiskMetric(
+    @GET
+    @Path("calculator/result/risk-metric/scenario/{scenarioId}")
+    public Response getCalculatedResultsForScenario(
+            @CookieParam("session") String sessionId,
+            @RestPath UUID scenarioId
+    ) {
+        return riskServiceClient.getCalculatedResultsForScenario(
+                redisService.findUserIdBySessionId(sessionId),
+                scenarioId
+        );
+    }
+
+    @Consumes(MediaType.APPLICATION_JSON)
+    @GET
+    @Path("/calculator/result/risk-metric/hypothetical-trade/{hypotheticalTradeId}")
+    public Response getCalculatedResultsForHypotheticalTrade(
+            @CookieParam("session") String sessionId,
+            @RestPath UUID hypotheticalTradeId
+    ) {
+        return riskServiceClient.getCalculatedResultsForHypotheticalTrade(
                 redisService.findUserIdBySessionId(sessionId),
                 hypotheticalTradeId
+        );
+    }
+
+    @Consumes(MediaType.APPLICATION_JSON)
+    @POST
+    @Path("/calculator/hypotheticalTrade")
+    public Response calculateRiskMetricsForHypotheticalTrade(
+            @CookieParam("session") String sessionId,
+            String body
+    ) {
+        return riskServiceClient.calculateRiskMetricsForHypotheticalTrade(
+                redisService.findUserIdBySessionId(sessionId),
+                body
+        );
+    }
+
+    @Consumes(MediaType.APPLICATION_JSON)
+    @POST
+    @Path("/calculator/scenario")
+    public Response calculateRiskMetricsForScenario(@CookieParam("session") String sessionId, String body) {
+        return riskServiceClient.calculateRiskMetricsForScenario(redisService.findUserIdBySessionId(sessionId), body);
+    }
+
+    @Consumes(MediaType.APPLICATION_JSON)
+    @PUT
+    @Path("/risk-metric")
+    public Response updateRiskMetricsForHypotheticalTrade(
+            @CookieParam("session") String sessionId,
+            @RestQuery UUID hypotheticalTradeId,
+            String body
+    ) {
+        return riskServiceClient.updateRiskMetricsForHypotheticalTrade(
+                redisService.findUserIdBySessionId(sessionId),
+                hypotheticalTradeId,
+                body
         );
     }
 }

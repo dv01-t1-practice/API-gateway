@@ -37,13 +37,6 @@ public interface RiskServiceClient {
     @Path("/hypothetical-trade")
     Response getAllHypotheticalTradesByScenarioId(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID scenarioId);
 
-    @GET
-    @Path("/hypothetical-trade/result")
-    Response getAllHypotheticalTradeResultsByScenarioId(
-            @HeaderParam("X-User-Id") UUID userId,
-            @RestQuery UUID scenarioId
-    );
-
     @POST
     @Path("/hypothetical-trade")
     Response createHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID scenarioId, String body);
@@ -56,7 +49,30 @@ public interface RiskServiceClient {
     @Path("/hypothetical-trade")
     Response deleteHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID hypotheticalTradeId);
 
+    @GET
+    @Path("/calculator/result/risk-metric/hypothetical-trade/{hypotheticalTradeId}")
+    Response getCalculatedResultsForHypotheticalTrade(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestPath UUID hypotheticalTradeId
+    );
+
+    @GET
+    @Path("calculator/result/risk-metric/scenario/{scenarioId}")
+    Response getCalculatedResultsForScenario(@HeaderParam("X-User-Id") UUID userId, @RestPath UUID scenarioId);
+
     @POST
-    @Path("/calculator/{hypotheticalTradeId}")
-    Response calculateRiskMetric(@HeaderParam("X-User-Id") UUID userId, @RestPath UUID hypotheticalTradeId);
+    @Path("/calculator/hypotheticalTrade")
+    Response calculateRiskMetricsForHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, String body);
+
+    @POST
+    @Path("/calculator/scenario")
+    Response calculateRiskMetricsForScenario(@HeaderParam("X-User-Id") UUID userId, String body);
+
+    @PUT
+    @Path("/risk-metric")
+    Response updateRiskMetricsForHypotheticalTrade(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestQuery UUID hypotheticalTradeId,
+            String body
+    );
 }
