@@ -234,6 +234,61 @@ class GatewayProxyTest {
     }
 
     @Test
+    void requestOutsideApiWithoutRouteIsNotFoundAsJson() {
+        given()
+                .header("Accept", "text/html")
+                .when()
+                .get("/")
+                .then()
+                .statusCode(404)
+                .contentType(ContentType.JSON)
+                .body("message", equalTo("No route for the request; method=GET; path=/"));
+    }
+
+    @Test
+    void errorOfServiceWithoutJsonIsReplacedWithJson() {
+        given()
+                .cookie("session", SESSION_ID)
+                .when()
+                .get("/api/v1/scenario/html-error")
+                .then()
+                .statusCode(500)
+                .contentType(ContentType.JSON)
+                .body("message", equalTo(
+                        "Service has failed to handle the request; status=500; method=GET; "
+                                + "path=/api/v1/scenario/html-error; service=risk-service"
+                ))
+                .body("probableSolution", notNullValue());
+
+        given()
+                .cookie("session", SESSION_ID)
+                .when()
+                .get("/api/v1/scenario/empty-error")
+                .then()
+                .statusCode(405)
+                .contentType(ContentType.JSON)
+                .header("Allow", equalTo("POST"))
+                .body("message", equalTo(
+                        "Method is not allowed for the path; method=GET; path=/api/v1/scenario/empty-error; "
+                                + "service=risk-service"
+                ));
+
+        // The connection whose HTML body has been discarded is reused
+        given().cookie("session", SESSION_ID).when().get("/api/v1/scenario").then().statusCode(200);
+    }
+
+    @Test
+    void jsonErrorOfServiceIsSentAsItIs() {
+        given()
+                .cookie("session", SESSION_ID)
+                .when()
+                .get("/api/v1/scenario/json-error")
+                .then()
+                .statusCode(404)
+                .body(equalTo(EchoServiceResource.JSON_ERROR));
+    }
+
+    @Test
     void corsPreflightOfFrontendIsAllowed() {
         given()
                 .header("Origin", "http://localhost:5173")

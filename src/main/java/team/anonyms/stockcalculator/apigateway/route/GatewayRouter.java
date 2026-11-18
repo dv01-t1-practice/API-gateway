@@ -76,5 +76,22 @@ public class GatewayRouter {
                         GatewayException.routeNotFound(context.request().method().name(), context.normalizedPath())
                 )
         );
+
+        // Other requests no route matches, e.g. GET /, are answered by Vert.x: with an HTML page for 404 and an empty
+        // body for 405
+        router.errorHandler(
+                404,
+                context -> ErrorResponses.send(
+                        context.response(),
+                        GatewayException.routeNotFound(context.request().method().name(), context.normalizedPath())
+                )
+        );
+        router.errorHandler(
+                405,
+                context -> ErrorResponses.send(
+                        context.response(),
+                        GatewayException.methodNotAllowed(context.request().method().name(), context.normalizedPath())
+                )
+        );
     }
 }

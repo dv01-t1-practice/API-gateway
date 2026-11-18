@@ -13,11 +13,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * A service answering every request with its method, URI, headers and body as JSON. The auth and risk services are
- * routed to it, the parsing service is routed to a closed port.
+ * A service answering every request with its method, URI, headers and body as JSON, except paths ending with
+ * {@code /html-error}, {@code /empty-error} and {@code /json-error}, which are answered with errors like Quarkus sends.
+ * The auth and risk services are routed to it, the parsing service is routed to a closed port.
  */
 public class EchoServiceResource implements QuarkusTestResourceLifecycleManager {
     static final String SESSION_COOKIE_OF_LOGIN = "session=e3b8c1f4-2b8d-4f39-9a51-5d3c0f7a1e22; Path=/; HttpOnly";
+    static final String JSON_ERROR = "{\"message\":\"HypotheticalTrade is not found\",\"probableSolution\":\"get the ID\"}";
 
     private Vertx vertx;
 
@@ -27,6 +29,25 @@ public class EchoServiceResource implements QuarkusTestResourceLifecycleManager 
 
         HttpServer server = vertx.createHttpServer()
                 .requestHandler(request -> request.body().onSuccess(body -> {
+                    if (request.path().endsWith("/html-error")) {
+                        request.response()
+                                .setStatusCode(500)
+                                .putHeader("Content-Type", "text/html; charset=utf-8")
+                                .end("<html><body><h1>Internal Server Error</h1></body></html>");
+                        return;
+                    }
+                    if (request.path().endsWith("/empty-error")) {
+                        request.response().setStatusCode(405).putHeader("Allow", "POST").end();
+                        return;
+                    }
+                    if (request.path().endsWith("/json-error")) {
+                        request.response()
+                                .setStatusCode(404)
+                                .putHeader("Content-Type", "application/json;charset=UTF-8")
+                                .end(JSON_ERROR);
+                        return;
+                    }
+
                     JsonObject headers = new JsonObject();
                     request.headers().forEach(
                             header -> headers.put(header.getKey().toLowerCase(Locale.ROOT), header.getValue())

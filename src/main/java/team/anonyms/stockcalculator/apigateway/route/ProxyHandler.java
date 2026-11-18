@@ -7,6 +7,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.http.Cookie;
 import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpHeaders;
+import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.net.HostAndPort;
@@ -16,10 +17,13 @@ import io.vertx.httpproxy.ProxyRequest;
 import io.vertx.httpproxy.ProxyResponse;
 import lombok.extern.slf4j.Slf4j;
 import team.anonyms.stockcalculator.apigateway.config.GatewayConfig;
+import team.anonyms.stockcalculator.apigateway.exception.ErrorMessage;
 import team.anonyms.stockcalculator.apigateway.exception.GatewayException;
 import team.anonyms.stockcalculator.apigateway.session.SessionResolver;
 
 import java.time.Duration;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 
@@ -31,6 +35,7 @@ import java.util.concurrent.TimeoutException;
  *     <li>{@code Cookie} is removed: services do not use cookies;</li>
  *     <li>{@code X-Forwarded-For}, {@code X-Forwarded-Proto} and {@code X-Forwarded-Host} are added.</li>
  * </ul>
+ * An error of a service without a JSON body, e.g. an HTML page, is replaced with {@link ErrorMessage} as JSON.
  */
 @Slf4j
 public final class ProxyHandler implements Handler<RoutingContext> {
@@ -130,7 +135,64 @@ public final class ProxyHandler implements Handler<RoutingContext> {
 
         return httpClient.request(route.requestOptions(connectTimeout, responseTimeout))
                 .compose(proxyRequest::send)
-                .compose(ProxyResponse::send);
+                .compose(proxyResponse -> sendResponse(context, proxyResponse));
+    }
+
+    /**
+     * Sends the response of the service as it is, except an error without a JSON body, e.g. an HTML page of Quarkus or
+     * an empty body: it is replaced with {@link ErrorMessage} as JSON with the same status, so clients get JSON for
+     * every error
+     */
+    private Future<Void> sendResponse(RoutingContext context, ProxyResponse proxyResponse) {
+        HttpServerRequest request = context.request();
+        int status = proxyResponse.getStatusCode();
+        String contentType = proxyResponse.headers().get(HttpHeaders.CONTENT_TYPE);
+
+        // A response to HEAD has no body
+        if (status < 400 || isJson(contentType) || request.method() == HttpMethod.HEAD) {
+            return proxyResponse.send();
+        }
+
+        GatewayException exception = GatewayException.serviceError(
+                status,
+                route.serviceName(),
+                request.method().name(),
+                context.normalizedPath(),
+                Objects.requireNonNullElse(request.getHeader(HttpHeaders.CONTENT_TYPE), "none")
+        );
+
+        (status >= 500 ? log.atWarn() : log.atDebug())
+                .setMessage("Error of the service without JSON is replaced")
+                .addKeyValue("route", route.id())
+                .addKeyValue("method", request.method())
+                .addKeyValue("path", context.normalizedPath())
+                .addKeyValue("status", status)
+                .addKeyValue("contentType", contentType)
+                .log();
+
+        String allowedMethods = proxyResponse.headers().get(HttpHeaders.ALLOW);
+
+        // Reads the body of the service to the end, so the connection to the service is reused
+        proxyResponse.release();
+
+        if (allowedMethods != null) {
+            context.response().putHeader(HttpHeaders.ALLOW, allowedMethods);
+        }
+
+        return ErrorResponses.send(context.response(), exception);
+    }
+
+    /**
+     * @return whether the media type is {@code application/json} or a JSON type like {@code application/problem+json}
+     */
+    private static boolean isJson(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+
+        String mediaType = contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+
+        return mediaType.equals("application/json") || mediaType.endsWith("+json");
     }
 
     private void handleFailure(RoutingContext context, ProxyRequest proxyRequest, Throwable failure) {

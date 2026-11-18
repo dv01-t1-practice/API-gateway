@@ -23,12 +23,15 @@ A request is handled by the first route of `gateway.routes` matching its path an
   the user ID in `X-User-Id`.
 - `X-User-Id` and `Cookie` of clients are never sent to services: services trust `X-User-Id`.
 
-Errors of the gateway itself are JSON `{"message": "...", "probableSolution": "..."}`:
+Every error is JSON `{"message": "...", "probableSolution": "..."}`. JSON errors of services are sent as they are;
+an error of a service without a JSON body (an HTML page of Quarkus, an empty body) is replaced with this JSON and keeps
+the status of the service. Errors of the gateway itself:
 
 | Status | When |
 |---|---|
 | 401 | No session cookie, or the session has expired |
-| 404 | No route for the path and the method |
+| 404 | No route for the path and the method, inside or outside `/api/v1` |
+| 405 | A path outside `/api/v1` is routed only for other methods |
 | 502 | The service is unavailable |
 | 503 | Redis with sessions is unavailable |
 | 504 | The service has sent nothing for `gateway.response-timeout` |

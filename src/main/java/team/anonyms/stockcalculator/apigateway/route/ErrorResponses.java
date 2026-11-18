@@ -1,5 +1,6 @@
 package team.anonyms.stockcalculator.apigateway.route;
 
+import io.vertx.core.Future;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.json.JsonObject;
@@ -12,10 +13,10 @@ import team.anonyms.stockcalculator.apigateway.exception.GatewayException;
 final class ErrorResponses {
     private ErrorResponses() {}
 
-    static void send(HttpServerResponse response, GatewayException exception) {
+    static Future<Void> send(HttpServerResponse response, GatewayException exception) {
         ErrorMessage errorMessage = exception.getErrorMessage();
 
-        response.setStatusCode(exception.getStatus())
+        return response.setStatusCode(exception.getStatus())
                 .putHeader(HttpHeaders.CONTENT_TYPE, "application/json")
                 .end(
                         new JsonObject()
