@@ -58,6 +58,14 @@ public interface GatewayConfig {
          */
         @WithDefault("3S")
         Duration lookupTimeout();
+
+        /**
+         * Name of the service from {@code gateway.services} that creates sessions. Its authenticated requests also get
+         * the ID of the session in {@code X-Session-Id}, so it can end the session; to other services the ID would be
+         * a needless credential.
+         */
+        @WithDefault("auth-service")
+        String service();
     }
 
     interface Route {
@@ -85,7 +93,8 @@ public interface GatewayConfig {
 
         /**
          * Whether a valid session is required. The ID of the session user is sent to the service in
-         * {@code X-User-Id}; this header is always removed from requests of clients.
+         * {@code X-User-Id}, and to the service of sessions the ID of the session in {@code X-Session-Id}; these
+         * headers are always removed from requests of clients.
          */
         @WithDefault("true")
         boolean authenticated();

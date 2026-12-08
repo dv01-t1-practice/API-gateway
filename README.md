@@ -20,8 +20,9 @@ A request is handled by the first route of `gateway.routes` matching its path an
 - The request path, the query string, the body and headers are sent to the service as they are, so a new endpoint
   under a routed path needs no change of the gateway.
 - `authenticated: true` requires the `session` cookie of the auth service. The gateway finds its user in Redis and sends
-  the user ID in `X-User-Id`.
-- `X-User-Id` and `Cookie` of clients are never sent to services: services trust `X-User-Id`.
+  the user ID in `X-User-Id`. The auth service (`gateway.session.service`) also gets the session ID in `X-Session-Id`,
+  to end the session on logout; other services do not need this credential.
+- `X-User-Id`, `X-Session-Id` and `Cookie` of clients are never sent to services: services trust these headers.
 
 Every error is JSON `{"message": "...", "probableSolution": "..."}`. JSON errors of services are sent as they are;
 an error of a service without a JSON body (an HTML page of Quarkus, an empty body) is replaced with this JSON and keeps
@@ -41,8 +42,8 @@ the status of the service. Errors of the gateway itself:
 | Gateway path | Service |
 |---|---|
 | `POST /api/v1/auth/registration`, `POST /api/v1/auth/login` (public) | auth: `POST /user`, `POST /auth` |
-| `/api/v1/auth/me`, `/email`, `/send-email-code`, `/verify` | auth: `/user`, `/user/email`, `/verification/*` |
-| `/api/v1/user/**`, `/api/v1/verification/**`, `POST /api/v1/auth` | auth, as they are |
+| `/api/v1/auth/me`, `/email`, `/password`, `/send-email-code`, `/verify` | auth: `/user`, `/user/email`, `/user/password`, `/verification/*` |
+| `/api/v1/user/**`, `/api/v1/verification/**`, `POST /api/v1/auth`, `POST /api/v1/auth/logout` | auth, as they are |
 | `/api/v1/scenario/**`, `/hypothetical-trade/**`, `/calculator/**`, `/risk-metric/**` | risk, as they are |
 | `POST /api/v1/calculator/hypotheticalTrade` | risk: `POST /calculator/hypothetical-trade` |
 | `/api/v1/snapshot/**` | parsing, as they are |

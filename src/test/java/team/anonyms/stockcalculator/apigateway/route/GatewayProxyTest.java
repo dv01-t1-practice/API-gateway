@@ -26,6 +26,7 @@ class GatewayProxyTest {
     private static final String SESSION_ID_WITH_REDIS_FAILURE = "0f8fad5b-d9cb-469f-a165-70867728950e";
     private static final UUID USER_ID = UUID.fromString("16fd2706-8baf-433b-82eb-8c7fada847da");
     private static final String FORGED_USER_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    private static final String FORGED_SESSION_ID = "9b2e2b4c-0a8e-4c55-8f0e-2f6b3c1d7a90";
 
     @InjectMock
     SessionResolver sessionResolver;
@@ -48,6 +49,7 @@ class GatewayProxyTest {
         given()
                 .cookie("session", SESSION_ID)
                 .header("X-User-Id", FORGED_USER_ID)
+                .header("X-Session-Id", FORGED_SESSION_ID)
                 .when()
                 .get("/api/v1/scenario?page=1&size=2")
                 .then()
@@ -55,6 +57,8 @@ class GatewayProxyTest {
                 .body("method", equalTo("GET"))
                 .body("uri", equalTo("/api/v1/scenario?page=1&size=2"))
                 .body("headers.'x-user-id'", equalTo(USER_ID.toString()))
+                // Only the auth service gets the session ID
+                .body("headers", not(hasKey("x-session-id")))
                 .body("headers", not(hasKey("cookie")))
                 .body("headers.'x-forwarded-for'", notNullValue())
                 .body("headers.'x-forwarded-proto'", equalTo("http"));
@@ -64,6 +68,7 @@ class GatewayProxyTest {
     void publicRouteIsProxiedWithoutSessionAndForgedHeader() {
         given()
                 .header("X-User-Id", FORGED_USER_ID)
+                .header("X-Session-Id", FORGED_SESSION_ID)
                 .contentType(ContentType.JSON)
                 .body("{\"email\":\"user@example.com\",\"password\":\"password123\"}")
                 .when()
@@ -74,7 +79,41 @@ class GatewayProxyTest {
                 .body("method", equalTo("POST"))
                 .body("uri", equalTo("/api/v1/auth"))
                 .body("body", equalTo("{\"email\":\"user@example.com\",\"password\":\"password123\"}"))
-                .body("headers", not(hasKey("x-user-id")));
+                .body("headers", not(hasKey("x-user-id")))
+                .body("headers", not(hasKey("x-session-id")));
+    }
+
+    @Test
+    void authServiceGetsSessionIdOfCookieForLogoutAndPasswordChange() {
+        given()
+                .cookie("session", SESSION_ID)
+                .header("X-Session-Id", FORGED_SESSION_ID)
+                .when()
+                .post("/api/v1/auth/logout")
+                .then()
+                .statusCode(200)
+                .body("method", equalTo("POST"))
+                .body("uri", equalTo("/api/v1/auth/logout"))
+                .body("headers.'x-user-id'", equalTo(USER_ID.toString()))
+                .body("headers.'x-session-id'", equalTo(SESSION_ID));
+
+        String passwords = "{\"currentPassword\":\"password123\",\"newPassword\":\"password456\"}";
+        given()
+                .cookie("session", SESSION_ID)
+                .contentType(ContentType.JSON)
+                .body(passwords)
+                .when()
+                .put("/api/v1/auth/password")
+                .then()
+                .statusCode(200)
+                .body("method", equalTo("PUT"))
+                .body("uri", equalTo("/api/v1/user/password"))
+                .body("body", equalTo(passwords))
+                .body("headers.'x-user-id'", equalTo(USER_ID.toString()))
+                .body("headers.'x-session-id'", equalTo(SESSION_ID));
+
+        given().when().post("/api/v1/auth/logout").then().statusCode(401);
+        given().contentType(ContentType.JSON).body(passwords).when().put("/api/v1/auth/password").then().statusCode(401);
     }
 
     @Test

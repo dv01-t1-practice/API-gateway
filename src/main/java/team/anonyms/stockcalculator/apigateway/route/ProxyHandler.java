@@ -32,6 +32,8 @@ import java.util.concurrent.TimeoutException;
  * <ul>
  *     <li>{@code X-User-Id} is removed from requests of clients and set to the user of the session, because services
  *     trust it;</li>
+ *     <li>{@code X-Session-Id} is removed from requests of clients too. Only the service of sessions gets it, set to
+ *     the ID of the session, so it can end the session;</li>
  *     <li>{@code Cookie} is removed: services do not use cookies;</li>
  *     <li>{@code X-Forwarded-For}, {@code X-Forwarded-Proto} and {@code X-Forwarded-Host} are added.</li>
  * </ul>
@@ -40,6 +42,7 @@ import java.util.concurrent.TimeoutException;
 @Slf4j
 public final class ProxyHandler implements Handler<RoutingContext> {
     public static final String USER_ID_HEADER = "X-User-Id";
+    public static final String SESSION_ID_HEADER = "X-Session-Id";
 
     private static final String X_FORWARDED_FOR = "X-Forwarded-For";
     private static final String X_FORWARDED_PROTO = "X-Forwarded-Proto";
@@ -50,8 +53,18 @@ public final class ProxyHandler implements Handler<RoutingContext> {
     private final SessionResolver sessionResolver;
     private final String sessionCookieName;
     private final Duration sessionLookupTimeout;
+    private final boolean sessionIdSent;
     private final Duration connectTimeout;
     private final Duration responseTimeout;
+
+    /**
+     * The session of a request
+     *
+     * @param id the value of the session cookie
+     * @param userId the user of the session
+     */
+    private record Session(String id, UUID userId) {
+    }
 
     public ProxyHandler(
             GatewayRoute route,
@@ -64,6 +77,7 @@ public final class ProxyHandler implements Handler<RoutingContext> {
         this.sessionResolver = sessionResolver;
         this.sessionCookieName = config.session().cookieName();
         this.sessionLookupTimeout = config.session().lookupTimeout();
+        this.sessionIdSent = route.serviceName().equals(config.session().service());
         this.connectTimeout = config.connectTimeout();
         this.responseTimeout = config.responseTimeout();
     }
@@ -81,14 +95,14 @@ public final class ProxyHandler implements Handler<RoutingContext> {
         ProxyRequest proxyRequest = ProxyRequest.reverseProxy(request);
 
         authenticate(request)
-                .compose(userId -> forward(context, proxyRequest, userId))
+                .compose(session -> forward(context, proxyRequest, session))
                 .onFailure(failure -> handleFailure(context, proxyRequest, failure));
     }
 
     /**
-     * @return ID of the session user; {@code null} if the route is public
+     * @return the session of the request; {@code null} if the route is public
      */
-    private Future<UUID> authenticate(HttpServerRequest request) {
+    private Future<Session> authenticate(HttpServerRequest request) {
         if (!route.authenticated()) {
             return Future.succeededFuture();
         }
@@ -114,12 +128,13 @@ public final class ProxyHandler implements Handler<RoutingContext> {
                 )
                 .recover(failure -> Future.failedFuture(GatewayException.sessionStoreUnavailable(failure)))
                 .compose(userId -> userId != null
-                        ? Future.succeededFuture(userId)
+                        // The cookie value has been found in Redis, so it is the session ID the auth service has created
+                        ? Future.succeededFuture(new Session(sessionId, userId))
                         : Future.failedFuture(GatewayException.invalidSession())
                 );
     }
 
-    private Future<Void> forward(RoutingContext context, ProxyRequest proxyRequest, UUID userId) {
+    private Future<Void> forward(RoutingContext context, ProxyRequest proxyRequest, Session session) {
         HttpServerRequest request = context.request();
 
         // The normalized path is sent, so the service gets the same path the route has been matched by
@@ -127,9 +142,13 @@ public final class ProxyHandler implements Handler<RoutingContext> {
 
         MultiMap headers = proxyRequest.headers();
         headers.remove(USER_ID_HEADER);
+        headers.remove(SESSION_ID_HEADER);
         headers.remove(HttpHeaders.COOKIE);
-        if (userId != null) {
-            headers.set(USER_ID_HEADER, userId.toString());
+        if (session != null) {
+            headers.set(USER_ID_HEADER, session.userId().toString());
+            if (sessionIdSent) {
+                headers.set(SESSION_ID_HEADER, session.id());
+            }
         }
         addForwardedHeaders(request, headers);
 
