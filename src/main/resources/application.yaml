@@ -60,28 +60,14 @@ gateway:
       paths: [/api/v1/auth/me]
       methods: [GET]
       rewrite-path: /api/v1/user
-    - id: auth-email
-      service: auth-service
-      paths: [/api/v1/auth/email]
-      methods: [PUT]
-      rewrite-path: /api/v1/user/email
     - id: auth-password
       service: auth-service
       paths: [/api/v1/auth/password]
       methods: [PUT]
       rewrite-path: /api/v1/user/password
-    - id: auth-send-email-code
-      service: auth-service
-      paths: [/api/v1/auth/send-email-code]
-      methods: [POST]
-      rewrite-path: /api/v1/verification/send-email-code
-    - id: auth-verify
-      service: auth-service
-      paths: [/api/v1/auth/verify]
-      methods: [POST]
-      rewrite-path: /api/v1/verification/email
 
-    # Paths of the auth service as they are: login and registration are public
+    # Paths of the auth service as they are: login and registration are public. Endpoints of /admin check the role of
+    # the user themselves
     - id: auth-public
       service: auth-service
       paths: [/api/v1/auth, /api/v1/user]
@@ -89,7 +75,7 @@ gateway:
       authenticated: false
     - id: auth-service
       service: auth-service
-      paths: [/api/v1/user/**, /api/v1/verification/**]
+      paths: [/api/v1/user/**, /api/v1/admin/**]
 
     # The gateway has sent calculation of a hypothetical trade to this path before
     - id: risk-calculate-hypothetical-trade

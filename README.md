@@ -42,8 +42,8 @@ the status of the service. Errors of the gateway itself:
 | Gateway path | Service |
 |---|---|
 | `POST /api/v1/auth/registration`, `POST /api/v1/auth/login` (public) | auth: `POST /user`, `POST /auth` |
-| `/api/v1/auth/me`, `/email`, `/password`, `/send-email-code`, `/verify` | auth: `/user`, `/user/email`, `/user/password`, `/verification/*` |
-| `/api/v1/user/**`, `/api/v1/verification/**`, `POST /api/v1/auth`, `POST /api/v1/auth/logout` | auth, as they are |
+| `/api/v1/auth/me`, `/password` | auth: `/user`, `/user/password` |
+| `/api/v1/user/**`, `/api/v1/admin/**`, `POST /api/v1/auth`, `POST /api/v1/auth/logout` | auth, as they are; `/admin` is only for administrators, the auth service checks the role |
 | `/api/v1/scenario/**`, `/hypothetical-trade/**`, `/calculator/**`, `/risk-metric/**` | risk, as they are |
 | `POST /api/v1/calculator/hypotheticalTrade` | risk: `POST /calculator/hypothetical-trade` |
 | `/api/v1/snapshot/**` | parsing, as they are |

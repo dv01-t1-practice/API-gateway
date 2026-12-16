@@ -135,16 +135,28 @@ class GatewayProxyTest {
                 .then()
                 .statusCode(200)
                 .body("uri", equalTo("/api/v1/user"));
+    }
+
+    @Test
+    void endpointsOfAdministratorsKeepTheirPathsAndRequireSession() {
+        given().when().get("/api/v1/admin/allowed-email").then().statusCode(401);
 
         given()
                 .cookie("session", SESSION_ID)
-                .body("123456")
                 .when()
-                .post("/api/v1/auth/verify")
+                .delete("/api/v1/admin/allowed-email/" + USER_ID)
                 .then()
                 .statusCode(200)
-                .body("uri", equalTo("/api/v1/verification/email"))
-                .body("body", equalTo("123456"));
+                .body("uri", equalTo("/api/v1/admin/allowed-email/" + USER_ID))
+                .body("headers.'x-user-id'", equalTo(USER_ID.toString()));
+    }
+
+    @Test
+    void verificationAndChangeOfEmailAreNotRoutedAnyMore() {
+        given().cookie("session", SESSION_ID).when().put("/api/v1/auth/email").then().statusCode(404);
+        given().cookie("session", SESSION_ID).body("123456").when().post("/api/v1/auth/verify").then().statusCode(404);
+        given().cookie("session", SESSION_ID).when().post("/api/v1/auth/send-email-code").then().statusCode(404);
+        given().cookie("session", SESSION_ID).when().post("/api/v1/verification/email").then().statusCode(404);
     }
 
     @Test
