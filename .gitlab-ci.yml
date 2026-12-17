@@ -1,3 +1,8 @@
+# Pipeline of the API gateway.
+# Merge requests and main are tested. On main the native image is also built, pushed to Docker Hub and deployed to the
+# server, where the whole DV01 Calc runs with docker-compose.yaml of the documentation repo.
+# Variables of the GitLab group: DOCKERHUB_LOGIN, DOCKERHUB_PASSWORD (an access token of Docker Hub), SSH_REMOTE_HOST
+# and SSH_PRIVATE_KEY (a key root of the server accepts)
 stages:
   - test
   - build
@@ -6,40 +11,44 @@ stages:
 variables:
   DOCKERHUB_USER: kekishev
   DOCKERHUB_REPOSITORY: stock-calculator-api-gateway
+  # The service in docker-compose.yaml of /projects/dv01 on the server
+  COMPOSE_SERVICE: api-gateway
 
 test-job:
   stage: test
   image: maven:3.9-eclipse-temurin-25
+  variables:
+    MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+  cache:
+    key: maven
+    paths:
+      - .m2/repository
   script:
-    - mvn test
-  only:
-    - merge_requests
-    - main
+    - mvn -B test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
 
-.docker_template:
+build-job:
+  stage: build
+  image: docker:27
   services:
-    - docker:dind
+    - docker:27-dind
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
   before_script:
-    - docker -v
-    - docker info
-    - docker login docker.io -u "$DOCKERHUB_LOGIN" -p "$DOCKERHUB_PASSWORD"
-
-build-job:
-  image: docker:27
-  stage: build
-  extends: .docker_template
+    - echo "$DOCKERHUB_PASSWORD" | docker login docker.io -u "$DOCKERHUB_LOGIN" --password-stdin
   script:
+    # Mandrel builds the native image in about 10 minutes with up to 5 GB of memory
     - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest .
     - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY:latest
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
 
 deploy-job:
   stage: deploy
-  image: docker:27
+  image: alpine:3.22
   before_script:
     - apk add --no-cache openssh-client
     - mkdir -p ~/.ssh
@@ -47,9 +56,9 @@ deploy-job:
     - chmod 600 ~/.ssh/id_ed25519
     - printf 'Host *\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n' > ~/.ssh/config
   script:
-    - ssh -i ~/.ssh/id_ed25519 root@$SSH_REMOTE_HOST "
-      cd /root/project/dv01 &&
-      docker stop dv01-api-gateway-1 || true &&
-      docker rm dv01-api-gateway || true &&
-      docker compose up -d
-      "
+    # Only this service gets the new image and is recreated: --no-deps leaves the other containers as they are
+    - >
+      ssh -i ~/.ssh/id_ed25519 root@$SSH_REMOTE_HOST
+      "cd /projects/dv01 && docker compose pull $COMPOSE_SERVICE && docker compose up -d --no-deps $COMPOSE_SERVICE"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
