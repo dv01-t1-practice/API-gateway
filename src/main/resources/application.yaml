@@ -87,9 +87,10 @@ gateway:
       service: risk-service
       paths: [/api/v1/scenario/**, /api/v1/hypothetical-trade/**, /api/v1/calculator/**, /api/v1/risk-metric/**]
 
+    # Snapshots of market data, and a check of a bond on MOEX before a hypothetical trade is created
     - id: parsing-service
       service: parsing-service
-      paths: [/api/v1/snapshot/**]
+      paths: [/api/v1/snapshot/**, /api/v1/instrument/**]
 
     - id: docs-risk-service
       service: risk-service

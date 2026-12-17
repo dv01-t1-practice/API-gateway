@@ -268,6 +268,18 @@ class GatewayProxyTest {
     }
 
     @Test
+    void checkOfBondIsRoutedToParsingService() {
+        given()
+                .cookie("session", SESSION_ID)
+                .when()
+                .get("/api/v1/instrument/RU000A1038V6")
+                .then()
+                .statusCode(502)
+                .contentType(ContentType.JSON)
+                .body("message", equalTo("Service is unavailable; service=parsing-service"));
+    }
+
+    @Test
     void requestWithoutRouteIsNotFound() {
         given()
                 .cookie("session", SESSION_ID)
