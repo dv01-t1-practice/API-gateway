@@ -1,7 +1,56 @@
 # DV01 API gateway
 
-Single entry point of the frontend. It checks the session and proxies requests to the services, like Spring Cloud
-Gateway: routes are configured in `application.yaml`, there is no code per endpoint.
+Единая точка входа DV01 Calc: frontend обращается только к нему. Gateway проверяет сессию пользователя и передаёт
+запросы сервисам auth, risk и parsing, как Spring Cloud Gateway: маршруты описаны в `application.yaml`, кода для
+каждого эндпоинта нет. Ошибки самого gateway он отдаёт в том же JSON, что и сервисы.
+
+## Место в архитектуре
+
+- Frontend → gateway → auth service, risk service и parsing service. На сервере gateway слушает порт 8090, а nginx
+  сервера передаёт ему `/api/`.
+- Сессии gateway читает из Redis сервиса авторизации (`auth-redis` в `docker-compose.yaml` репозитория
+  documentation): auth service создаёт их при входе. ID пользователя уходит в сервисы в заголовке `X-User-Id`.
+- С Kafka и базами данных gateway не связан.
+
+Схема всего проекта — в README репозитория
+[documentation](https://gitlab.com/team-anonyms/dv01-calculation-module/documentation).
+
+## Локальный запуск
+
+Нужны JDK 25, Maven 3.9 и Docker.
+
+1. Запустите Redis с сессиями из репозитория documentation (как заполнить его `.env` — в его README), а также
+   сервисы, к которым нужны запросы: из образов или в dev-режиме по их README.
+   ```bash
+   docker compose up -d auth-redis
+   ```
+2. Создайте в корне этого репозитория файл `.env`: Quarkus читает его при запуске, а git его игнорирует.
+   ```properties
+   QUARKUS_HTTP_PORT=8090
+   REDIS_URL=redis://localhost:6390
+   REDIS_PASSWORD=admin
+   ```
+   Пароль должен совпадать с `.env` репозитория documentation (по умолчанию `admin`). Сервисы по умолчанию ищутся на
+   localhost:8081, 8082 и 8083, то есть на их портах в dev-режиме. Для сервиса из образа укажите его порт, например
+   `PARSING_SERVICE_URL=http://localhost:8093`. Порт 8090 — адрес gateway, который frontend использует по умолчанию,
+   а CORS по умолчанию разрешает localhost с любым портом.
+3. Запустите gateway в dev-режиме:
+   ```bash
+   mvn quarkus:dev
+   ```
+   Swagger UI с документацией всех сервисов — http://localhost:8090/q/swagger-ui.
+
+Тесты — `mvn test`, Docker им не нужен.
+
+## CI/CD
+
+`.gitlab-ci.yml`:
+- на merge request и на `main` запускаются тесты;
+- на `main` собирается нативный образ (Mandrel) и публикуется в Docker Hub как
+  `kekishev/stock-calculator-api-gateway:latest`;
+- затем на сервере выполняются `docker compose pull api-gateway` и `docker compose up -d --no-deps api-gateway`.
+
+Переменные GitLab для пайплайна описаны в README репозитория documentation.
 
 ## Routing
 
@@ -46,7 +95,7 @@ the status of the service. Errors of the gateway itself:
 | `/api/v1/user/**`, `/api/v1/admin/**`, `POST /api/v1/auth`, `POST /api/v1/auth/logout` | auth, as they are; `/admin` is only for administrators, the auth service checks the role |
 | `/api/v1/scenario/**`, `/hypothetical-trade/**`, `/calculator/**`, `/risk-metric/**` | risk, as they are |
 | `POST /api/v1/calculator/hypotheticalTrade` | risk: `POST /calculator/hypothetical-trade` |
-| `/api/v1/snapshot/**` | parsing, as they are |
+| `/api/v1/snapshot/**`, `/api/v1/instrument/**` | parsing, as they are |
 | `GET /api/v1/docs/{service}` (public) | OpenAPI document of the service, shown in `/q/swagger-ui` |
 | `GET /api/v1/health` | the gateway itself |
 
