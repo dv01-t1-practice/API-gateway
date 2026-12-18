@@ -3,3 +3,6 @@ target/
 *.ipr
 *.iml
 *.iws
+
+# Local configuration of dev mode, see README
+.env
