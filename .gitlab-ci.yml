@@ -14,20 +14,60 @@ variables:
   # The service in docker-compose.yaml of /projects/dv01 on the server
   COMPOSE_SERVICE: api-gateway
 
-test-job:
+.gateway-test:
   stage: test
   image: maven:3.9-eclipse-temurin-25
+  services:
+    - docker:27-dind
   variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
     MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
   cache:
     key: maven
     paths:
       - .m2/repository
+
+test-job:
+  extends: .gateway-test
   script:
-    - mvn -B test
+    - mvn -B -Pcoverage clean test
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+      coverage_report:
+        coverage_format: jacoco
+        path: target/site/jacoco/jacoco.xml
   rules:
+    - if: $CI_COMMIT_BRANCH == "tests"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
+
+workflow-test:
+  extends: .gateway-test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "tests" && $AUTH_SHA && $PARSING_SHA && $RISK_SHA'
+  script:
+    - |
+      workspace=$(mktemp -d)
+      build_service() {
+        name=$1
+        revision=$2
+        printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}$' || exit 1
+        git init -q "$workspace/$name"
+        git -C "$workspace/$name" fetch -q --depth=1 "${CI_REPOSITORY_URL%/*}/$name.git" "$revision"
+        git -C "$workspace/$name" checkout -q --detach FETCH_HEAD
+        mvn -B -f "$workspace/$name/pom.xml" -DskipTests package
+      }
+      build_service auth-service "$AUTH_SHA"
+      build_service parsing-service "$PARSING_SHA"
+      build_service risk-service "$RISK_SHA"
+      mvn -B -Dtest=GatewayWorkflowIT -Ddv01.root="$workspace" test
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
 
 build-job:
   stage: build

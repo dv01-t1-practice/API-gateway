@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import team.anonyms.stockcalculator.apigateway.config.GatewayConfig;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,6 +59,10 @@ class GatewayRouteTest {
                 SERVICES
         );
 
+        assertTrue("/api/v1/scenario/item".matches(kept.pathRegexes().getFirst()));
+        assertFalse("/api/v1/scenarios".matches(kept.pathRegexes().getFirst()));
+        assertTrue("/api/v1/calculator/x".matches(rewritten.pathRegexes().getFirst()));
+        assertFalse("/api/v1/calculator/x/extra".matches(rewritten.pathRegexes().getFirst()));
         assertEquals("/api/v1/scenario?page=1", kept.targetUri("/api/v1/scenario", "page=1"));
         assertEquals("/api/v1/scenario", kept.targetUri("/api/v1/scenario", null));
         assertEquals(
@@ -94,6 +99,43 @@ class GatewayRouteTest {
                 IllegalArgumentException.class,
                 () -> GatewayRoute.of(route("risk-service", "relative", List.of("/a")), SERVICES)
         );
+    }
+
+    @Test
+    void trimsTrailingSlashWithoutMatchingSiblingResources() {
+        String regex = GatewayRoute.pathRegex("/api/v1/scenario/", "route");
+        assertTrue("/api/v1/scenario".matches(regex));
+        assertTrue("/api/v1/scenario/".matches(regex));
+        assertFalse("/api/v1/scenarios".matches(regex));
+        assertFalse("/api/v1/scenario/item".matches(regex));
+    }
+
+    @Test
+    void serviceWithoutExplicitPortUsesSchemeDefaultAndIndependentTimeouts() {
+        GatewayRoute route = GatewayRoute.of(route("secure-service", null, List.of("/a")), SERVICES);
+        var options = route.requestOptions(Duration.ofMillis(750), Duration.ofSeconds(4));
+
+        assertEquals("secure-service", options.getHost());
+        assertEquals(443, options.getPort());
+        assertTrue(options.isSsl());
+        assertEquals(750, options.getConnectTimeout());
+        assertEquals(4000, options.getIdleTimeout());
+        assertEquals("/a", route.targetUri("/a", ""));
+
+        GatewayRoute plain = GatewayRoute.of(route("plain", null, List.of("/a")),
+                Map.of("plain", URI.create("http://server")));
+        assertEquals("http://server:80", plain.origin());
+    }
+
+    @Test
+    void rejectsUnsupportedSchemeMissingHostAndEmptyPathList() {
+        GatewayConfig.Route route = route("service", null, List.of("/a"));
+        assertThrows(IllegalArgumentException.class,
+                () -> GatewayRoute.of(route, Map.of("service", URI.create("ftp://server"))));
+        assertThrows(IllegalArgumentException.class,
+                () -> GatewayRoute.of(route, Map.of("service", URI.create("https:/relative"))));
+        assertThrows(IllegalArgumentException.class,
+                () -> GatewayRoute.of(route("risk-service", null, List.of()), SERVICES));
     }
 
     private static GatewayConfig.Route route(String service, String rewritePath, List<String> paths) {
