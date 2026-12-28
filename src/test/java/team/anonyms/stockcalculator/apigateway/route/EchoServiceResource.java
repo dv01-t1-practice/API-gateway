@@ -29,6 +29,21 @@ public class EchoServiceResource implements QuarkusTestResourceLifecycleManager 
 
         HttpServer server = vertx.createHttpServer()
                 .requestHandler(request -> request.body().onSuccess(body -> {
+                    if (request.path().endsWith("/interrupted")) {
+                        request.response().putHeader("Content-Length", "100")
+                                .write("partial")
+                                .onSuccess(ignored -> vertx.setTimer(250, timer -> request.connection().close()));
+                        return;
+                    }
+                    if (request.path().endsWith("/no-response")) {
+                        return;
+                    }
+                    if (request.path().endsWith("/problem")) {
+                        request.response().setStatusCode(422)
+                                .putHeader("Content-Type", "application/problem+json; charset=UTF-8")
+                                .end(JSON_ERROR);
+                        return;
+                    }
                     if (request.path().endsWith("/html-error")) {
                         request.response()
                                 .setStatusCode(500)
